@@ -128,13 +128,15 @@
 - `GET/PUT /api/admin/settings`
 - `CRUD /api/admin/menu`
 - `CRUD /api/admin/staff`
-- `GET /api/admin/reports/...`
+- `GET /api/reports/sales` และ `GET /api/reports/anomalies` (ผู้จัดการขึ้นไป)
 
 ## ลำดับการพัฒนา
 1. **Phase 1 – mini-POS:** settings, staff/PIN, เมนู, ออเดอร์, QR พร้อมเพย์, void, ปิดยอดรายวัน, audit log
 2. **Phase 2 – สมาชิก:** LIFF login, PDPA, QR หมุนเวียน, ออกแต้มผูกออเดอร์, push แจ้งเตือน
 3. **Phase 3 – รางวัล:** แลกแต้มทั้ง 3 โหมด, FIFO expiry + job รายวัน, เพดานแต้มพร้อม manager override
-4. **Phase 4 – รายงาน:** ยอดขายรายเมนูและรายชั่วโมง, anomaly report, การย้ายข้อมูลจากใบคะแนนเดิม (Adjust พร้อมรูปถ่ายและการอนุมัติของ Owner)
+4. **Phase 4 – รายงาน:** ยอดขายรายเมนูและรายชั่วโมง, anomaly report
+   (การย้ายข้อมูลจากใบคะแนนเดิมทำไปแล้วใน Phase 2.5 และตกลงกันว่ายังไม่ต้องถ่ายรูปบัตร)
+   — เสร็จแล้ว ดู [docs/PHASE4.md](docs/PHASE4.md)
 
 ## Conventions
 - ไม่ hard delete: Order, StampTransaction, AuditLog, Customer (ใช้ soft delete หรือ status)

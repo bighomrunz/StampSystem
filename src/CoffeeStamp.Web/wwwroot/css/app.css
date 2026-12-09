@@ -622,16 +622,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
     letter-spacing: .04em;
 }
 
-.result-balance {
-    font-family: var(--font-num);
-    font-size: 3.4rem;
-    font-weight: 700;
-    color: var(--cream-50);
-    font-variant-numeric: tabular-nums;
-    line-height: 1.05;
-}
-
-.result-balance span:last-child { font-size: 1.5rem; color: var(--gold-400); }
 .stamp-result .hint { color: rgba(230, 240, 233, .72); }
 .stamp-result .btn-outline { color: var(--cream-50); border-color: rgba(230, 240, 233, .4); }
 .stamp-result .btn-outline:hover { background: rgba(200, 169, 106, .16); color: var(--cream-50); }
@@ -694,4 +684,215 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
         text-overflow: ellipsis;
         white-space: nowrap;
     }
+}
+
+/* ---------- กราฟรายชั่วโมงในหน้ารายงาน ---------- */
+.hour-chart { display: grid; gap: .35rem; }
+
+.hour-row { display: flex; align-items: center; gap: .6rem; }
+
+.hour-label {
+    flex: 0 0 3.5rem;
+    font-size: .86rem;
+    color: var(--emerald-700);
+}
+
+.hour-bar {
+    flex: 1 1 auto;
+    height: .9rem;
+    background: var(--mint-100);
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+}
+
+.hour-fill {
+    display: block;
+    height: 100%;
+    background: var(--emerald-700);
+    border-radius: var(--radius-pill);
+}
+
+.hour-value {
+    flex: 0 0 11rem;
+    text-align: right;
+    font-size: .82rem;
+    color: rgba(15, 61, 52, .72);
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+    .hour-value { flex: 0 0 8.5rem; font-size: .74rem; }
+}
+
+/* ---------- บัตรสะสมแต้ม: ให้หน้าจอเหมือนบัตรกระดาษที่ปั๊มด้วยมือ ---------- */
+.punch-card {
+    background: var(--cream-50);
+    border: 2px solid var(--emerald-900);
+    border-radius: var(--radius-lg);
+    padding: .9rem .85rem 1rem;
+    box-shadow: inset 0 0 0 3px var(--cream-50), inset 0 0 0 4px rgba(15, 61, 52, .18);
+    text-align: left;
+}
+
+.punch-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: .8rem;
+}
+
+.punch-title {
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--emerald-900);
+    letter-spacing: .02em;
+}
+
+.punch-sub { font-size: .8rem; color: rgba(15, 61, 52, .62); }
+
+.punch-badge {
+    flex: none;
+    background: var(--gold-400);
+    color: var(--emerald-900);
+    font-size: .76rem;
+    font-weight: 700;
+    padding: .25rem .6rem;
+    border-radius: var(--radius-pill);
+}
+
+.punch-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: .45rem;
+}
+
+/* ช่องว่าง = รอยวงที่พิมพ์ไว้บนบัตร ยังไม่ถูกปั๊ม */
+.punch-slot {
+    position: relative;
+    /* คุมขนาดวงไม่ให้บานตามจอกว้าง บัตรจริงวงก็เท่าเดิมทุกใบ */
+    width: 100%;
+    max-width: 92px;
+    margin: 0 auto;
+    aspect-ratio: 1 / 1;
+    border: 2px dashed rgba(15, 61, 52, .3);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: rgba(15, 61, 52, .42);
+    background: #fff;
+}
+
+.punch-num {
+    font-family: var(--font-num);
+    font-size: 1.15rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ช่องว่างที่แตะปั๊มได้ ต้องดูกดได้ชัดเพราะเป็นทางลัดหลักของหน้านี้ */
+button.punch-slot {
+    font: inherit;
+    padding: 0;
+    cursor: pointer;
+    transition: background-color .15s var(--ease), border-color .15s var(--ease),
+        transform .15s var(--ease);
+}
+
+.punch-tap:hover { background: var(--mint-100); border-color: var(--emerald-700); }
+.punch-tap:active { transform: scale(.94); }
+
+.punch-tap:focus-visible {
+    outline: 3px solid var(--gold-400);
+    outline-offset: 2px;
+}
+
+/* ระหว่างรอเซิร์ฟเวอร์ ปิดไม่ให้แตะซ้ำ ปุ่มสแตมป์ไม่มีแล้วจึงบอกสถานะที่ตัวบัตร */
+.punch-busy { opacity: .6; pointer-events: none; }
+
+/* ช่องถัดไปคือที่ที่พนักงานจะปั๊มบ่อยสุด จึงเน้นไว้ให้นิ้วไปถูกที่ */
+.punch-next {
+    border-color: var(--gold-400);
+    border-style: solid;
+    color: var(--gold-500);
+    box-shadow: 0 0 0 3px rgba(200, 169, 106, .22);
+}
+
+.punch-free { border-color: var(--gold-400); color: var(--gold-500); }
+.punch-free .punch-num { font-family: var(--font-body); font-size: .85rem; font-weight: 700; }
+
+/* ช่องที่ปั๊มแล้ว = หมึกเต็มวง เอียงทีละช่องไม่เท่ากันเหมือนปั๊มด้วยมือ */
+.punch-filled {
+    border-style: solid;
+    border-color: var(--emerald-900);
+    background: var(--emerald-900);
+    color: var(--cream-50);
+    transform: rotate(var(--tilt, 0deg));
+    box-shadow: inset 0 0 0 2px rgba(247, 246, 241, .22);
+}
+
+.punch-filled.punch-free {
+    background: var(--gold-400);
+    border-color: var(--gold-500);
+    color: var(--emerald-900);
+}
+
+.punch-cup { width: 58%; height: 58%; display: block; }
+
+/* ช่องที่เพิ่งปั๊มในครั้งนี้ กดลงมาให้เห็นว่าแต้มเข้าแล้ว */
+.punch-fresh { animation: punch-press .5s var(--ease) both; }
+
+@keyframes punch-press {
+    0% { transform: rotate(var(--tilt, 0deg)) scale(2.1); opacity: 0; }
+    55% { transform: rotate(var(--tilt, 0deg)) scale(.88); opacity: 1; }
+    100% { transform: rotate(var(--tilt, 0deg)) scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .punch-fresh { animation: none; }
+}
+
+.punch-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .3rem;
+    margin-top: .8rem;
+    padding-top: .6rem;
+    border-top: 1px dashed rgba(15, 61, 52, .25);
+    font-size: .86rem;
+    color: rgba(15, 61, 52, .72);
+}
+
+.punch-foot strong { font-family: var(--font-num); font-size: 1.05rem; color: var(--emerald-900); }
+
+/* บัตรเปล่าก่อนเลือกลูกค้า จางลงเพื่อบอกว่ายังไม่ใช่บัตรของใคร */
+.punch-idle { opacity: .72; }
+.punch-idle .punch-title { color: rgba(15, 61, 52, .72); }
+.punch-hint { color: rgba(15, 61, 52, .6); }
+
+
+/* บัตรบนแผงผลลัพธ์สีเข้ม ใช้สไตล์เดียวกันแต่ถอยขอบนอกออก */
+.stamp-result .punch-card { border-color: var(--gold-400); margin-top: .75rem; }
+
+
+/* ---------- ข้อความผิดพลาดรายช่องในฟอร์ม ---------- */
+.field-error {
+    color: var(--danger-700);
+    font-size: .85rem;
+    font-weight: 600;
+    margin-top: .3rem;
+}
+
+.input-invalid,
+input.input-invalid:focus {
+    border-color: var(--danger-700);
+    box-shadow: 0 0 0 3px rgba(143, 47, 36, .14);
+}
+
+/* checkbox ขอบบางจนไม่เห็นว่าแดง ใช้วงรอบแทน */
+input[type="checkbox"].input-invalid {
+    outline: 2px solid var(--danger-700);
+    outline-offset: 2px;
 }

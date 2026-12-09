@@ -9,6 +9,9 @@
 #    แล้ว parse ไม่ผ่านทั้งไฟล์
 # 2. ห้ามเรียก pg_ctl start ตรง ๆ เพราะ process ลูกจะถือ handle ของ console ไว้
 #    ทำให้สคริปต์ค้างจน task ถูก timeout ฆ่า ต้องใช้ Start-Process พร้อม redirect ลงไฟล์
+# 3. ตอนสตาร์ตห้ามใช้ -NoNewWindow เพราะจะทำให้ postgres ใช้ console ร่วมกับผู้เรียก
+#    แล้ว Ctrl+C ที่หน้าต่างไหนก็ตามในสายนั้นจะฆ่าฐานข้อมูลทิ้ง (exception 0xC000013A)
+#    เคยทำให้ DB ดับเองวันละหลายครั้งมาแล้ว จึงต้องให้มัน console เป็นของตัวเองแบบซ่อนไว้
 
 $ErrorActionPreference = "Continue"
 
@@ -51,7 +54,7 @@ if (Test-ServerRunning) {
 $startArguments = '-D "{0}" -l "{1}" -o "-p {2}" start' -f $pgData, $serverLog, $port
 
 Start-Process -FilePath $pgCtl -ArgumentList $startArguments `
-    -NoNewWindow -PassThru `
+    -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput "$env:TEMP\cs-pg-start.txt" `
     -RedirectStandardError "$env:TEMP\cs-pg-start-err.txt" | Out-Null
 

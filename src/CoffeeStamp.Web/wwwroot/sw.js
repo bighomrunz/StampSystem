@@ -1,6 +1,6 @@
 // Service worker แคชแค่ไฟล์หน้าตา (shell) เท่านั้น
 // ห้ามแคชคำขอที่เกี่ยวกับเงินหรือแต้ม เพราะยอดต้องมาจากเซิร์ฟเวอร์เสมอ
-const CACHE_NAME = "coffeestamp-shell-v7";
+const CACHE_NAME = "coffeestamp-shell-v13";
 const SHELL_FILES = [
     "/css/brand.css",
     "/css/app.css",

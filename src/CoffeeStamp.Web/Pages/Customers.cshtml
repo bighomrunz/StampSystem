@@ -29,24 +29,32 @@
     <div class="field-row">
         <div class="field">
             <label for="new-name">ชื่อลูกค้า</label>
-            <input type="text" id="new-name" maxlength="100" autocomplete="off" />
+            <input type="text" id="new-name" maxlength="100" autocomplete="off"
+                   aria-describedby="err-name" />
+            <div class="field-error" id="err-name" hidden></div>
         </div>
         <div class="field">
-            <label for="new-phone">เบอร์โทร</label>
-            <input type="tel" id="new-phone" maxlength="20" inputmode="tel" autocomplete="off" />
+            <label for="new-phone">เบอร์โทร <span class="text-muted">(ไม่บังคับ)</span></label>
+            <input type="tel" id="new-phone" maxlength="20" inputmode="tel" autocomplete="off"
+                   aria-describedby="err-phone" />
+            <div class="field-error" id="err-phone" hidden></div>
         </div>
     </div>
 
     <div class="checkbox">
-        <input type="checkbox" id="new-consent" />
+        <input type="checkbox" id="new-consent" aria-describedby="err-consent" />
         <label for="new-consent" style="margin:0">
             แจ้งข้อความขอความยินยอมให้ลูกค้าทราบแล้ว และลูกค้ายินยอม
         </label>
     </div>
+    <div class="field-error" id="err-consent" hidden></div>
     <p class="hint">
         ต้องอ่านข้อความที่ติดไว้ที่เคาน์เตอร์ให้ลูกค้าฟังก่อน (ดู <a href="/liff/privacy" target="_blank">ข้อความเต็ม</a>)
-        ระบบจะบันทึกว่ายินยอมผ่านช่องทางเคาน์เตอร์
+        ระบบจะบันทึกว่ายินยอมผ่านช่องทางเคาน์เตอร์ ·
+        เบอร์โทรใส่ 9-10 หลักขึ้นต้นด้วย 0 หรือเว้นว่างไว้ก็ได้
     </p>
+    <!-- เหตุผลที่เพิ่มไม่สำเร็จต้องค้างอยู่บนหน้าจอ toast กระพริบแล้วหายทำให้พนักงานไม่ทันอ่าน -->
+    <div id="create-error" class="alert alert-error" hidden></div>
     <button type="button" class="btn btn-green" id="create-customer">เพิ่มสมาชิก</button>
 </div>
 

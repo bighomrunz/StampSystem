@@ -16,14 +16,12 @@
         search: document.getElementById("cust-search"),
         results: document.getElementById("cust-results"),
         scan: document.getElementById("scan-qr"),
-        cupGrid: document.getElementById("cup-grid"),
         amount: document.getElementById("amount"),
         payGrid: document.getElementById("pay-grid"),
-        stamp: document.getElementById("do-stamp"),
+        punchPreview: document.getElementById("punch-preview"),
+        punchResult: document.getElementById("punch-result"),
         resultCard: document.getElementById("result-card"),
         resultName: document.getElementById("result-name"),
-        resultBalance: document.getElementById("result-balance"),
-        resultOf: document.getElementById("result-of"),
         resultNote: document.getElementById("result-note"),
         undo: document.getElementById("undo-stamp"),
         customerLink: document.getElementById("result-customer-link"),
@@ -33,10 +31,11 @@
     };
 
     let picked = null;       // { id, name, phoneDisplay, balance } หรือ { qrToken }
-    let cups = 1;
     let payment = "Cash";
     let lastResult = null;   // ผลสแตมป์ครั้งล่าสุด ใช้กับปุ่มยกเลิก
     let searchTimer = null;
+    let previewCard = null;  // สภาพบัตรที่กำลังแสดงอยู่ ใช้คิดว่าแตะช่องไหนเท่ากับกี่แก้ว
+    let stamping = false;    // กันนิ้วลั่นกดซ้ำระหว่างรอเซิร์ฟเวอร์
 
     function escapeHtml(text) {
         const div = document.createElement("div");
@@ -44,8 +43,108 @@
         return div.innerHTML;
     }
 
-    function refreshStampButton() {
-        el.stamp.disabled = picked === null;
+    // --- บัตรสะสมแต้ม: วาดให้เหมือนบัตรกระดาษที่ปั๊มด้วยมือ ---
+    // พนักงานกวาดตาครั้งเดียวต้องรู้ว่าเหลืออีกกี่ช่อง ไม่ต้องอ่านตัวเลข
+
+    const CUP_SVG =
+        '<svg class="punch-cup" viewBox="0 0 32 32" aria-hidden="true" focusable="false">' +
+        '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
+        '<path d="M12 3.2c-1 1.6-1 2.6 0 4.2M16 2.4c-1 1.8-1 2.8 0 4.6' +
+        'M20 3.2c-1 1.6-1 2.6 0 4.2"/></g>' +
+        '<path fill="currentColor" d="M6.5 11h15.5v5.2a7.75 7.75 0 0 1-15.5 0V11z"/>' +
+        '<path fill="none" stroke="currentColor" stroke-width="2" ' +
+        'd="M22.6 12.6h1.7a3.2 3.2 0 0 1 0 6.4h-1.7"/>' +
+        '<rect x="4" y="24.6" width="24" height="3.2" rx="1.6" fill="currentColor"/>' +
+        "</svg>";
+
+    /// แปลงแต้มที่ใช้ได้เป็นสภาพของบัตรหนึ่งใบ
+    /// rollOver = true สำหรับบัตรที่ใช้ปั๊ม บัตรเต็มพอดีให้ขึ้นใบใหม่ ไม่งั้นจะไม่เหลือช่องให้แตะ
+    /// rollOver = false สำหรับบัตรในหน้าผลลัพธ์ ปั๊มช่องสุดท้ายแล้วต้องเห็นใบเต็ม ไม่ใช่ใบเปล่า
+    function cardState(usableStamps, stampsPerReward, rollOver) {
+        const total = Math.max(1, stampsPerReward || 10);
+        const usable = Math.max(0, usableStamps || 0);
+        const remainder = usable % total;
+        const filled = remainder === 0 && usable > 0 && !rollOver ? total : remainder;
+
+        return {
+            total: total,
+            usable: usable,
+            filled: filled,
+            rewards: Math.floor(usable / total),
+            toNext: total - filled
+        };
+    }
+
+    function punchCardHtml(state, freshCount, idle, tappableAhead) {
+        const fresh = Math.max(0, Math.min(freshCount || 0, state.filled));
+        const firstFresh = state.filled - fresh + 1;
+        const lastTappable = state.filled + Math.max(0, tappableAhead || 0);
+        let slots = "";
+
+        for (let n = 1; n <= state.total; n++) {
+            const isFree = n === state.total;
+            const isFilled = n <= state.filled;
+            const isTappable = !isFilled && n <= lastTappable;
+            // เอียงทีละช่องไม่เท่ากัน ให้ดูเหมือนปั๊มมือ ไม่ใช่ตารางพิมพ์
+            const tilt = ((n * 37) % 9) - 4;
+            const classes = ["punch-slot"];
+
+            if (isFree) { classes.push("punch-free"); }
+            if (isFilled) { classes.push("punch-filled"); }
+            if (isFilled && fresh > 0 && n >= firstFresh) { classes.push("punch-fresh"); }
+            if (isTappable) { classes.push("punch-tap"); }
+            if (n === state.filled + 1 && isTappable) { classes.push("punch-next"); }
+
+            const inner = isFilled
+                ? CUP_SVG
+                : '<span class="punch-num">' + (isFree ? "ฟรี" : n) + "</span>";
+
+            // ช่องที่แตะได้เป็นปุ่มจริง เพื่อให้กดด้วยนิ้วและด้วยคีย์บอร์ดได้เหมือนกัน
+            slots += isTappable
+                ? '<button type="button" class="' + classes.join(" ") + '" data-stamp="' + n +
+                    '" style="--tilt:' + tilt + 'deg" title="ปั๊มถึงช่องที่ ' + n + '">' +
+                    inner + "</button>"
+                : '<div class="' + classes.join(" ") + '" style="--tilt:' + tilt + 'deg">' +
+                    inner + "</div>";
+        }
+
+        const badge = !idle && state.rewards > 0
+            ? '<span class="punch-badge">แลกฟรีได้ ' + state.rewards + " แก้ว</span>"
+            : "";
+
+        const foot = idle
+            ? '<span class="punch-hint">เลือกลูกค้าก่อน แล้วแตะช่องบนบัตรเพื่อปั๊มได้เลย</span>'
+            : "<span>มีอยู่ <strong>" + state.usable + "</strong> แต้ม</span><span>" +
+                (state.toNext === 0
+                    ? "ครบใบแล้ว แลกฟรีได้เลย"
+                    : "อีก " + state.toNext + " แก้ว ได้ฟรี 1 แก้ว") + "</span>";
+
+        return '<div class="punch-card' + (idle ? " punch-idle" : "") + '">' +
+            '<div class="punch-head"><div>' +
+            '<div class="punch-title">บัตรสะสมแต้ม</div>' +
+            '<div class="punch-sub">ครบ ' + state.total + " ช่อง รับฟรี 1 แก้ว</div>" +
+            "</div>" + badge + "</div>" +
+            '<div class="punch-grid">' + slots + "</div>" +
+            '<div class="punch-foot">' + foot + "</div>" +
+            "</div>";
+    }
+
+    /// วาดบัตรลงในกล่องที่ระบุ ส่ง null = กลับไปเป็นบัตรเปล่า (ยังไม่เลือกลูกค้า)
+    /// แตะได้เฉพาะบัตรใบที่กำลังจะปั๊ม และไม่เกินเพดานแต้มต่อออเดอร์ที่ร้านตั้งไว้
+    function drawCard(box, state, freshCount) {
+        if (!box) { return; }
+
+        const idle = state === null;
+        const shown = idle ? cardState(0, Number(box.dataset.total) || 10) : state;
+
+        const tappable = box === el.punchPreview && !idle
+            ? Number(box.dataset.max) || 6
+            : 0;
+
+        box.innerHTML = punchCardHtml(shown, freshCount, idle, tappable);
+        box.hidden = false;
+
+        if (box === el.punchPreview) { previewCard = idle ? null : shown; }
     }
 
     function showPicked(label, sub) {
@@ -53,7 +152,6 @@
         el.chosenSub.textContent = sub || "";
         el.chosen.hidden = false;
         el.pickArea.hidden = true;
-        refreshStampButton();
         loadRedeemOptions();
     }
 
@@ -65,6 +163,9 @@
 
         try {
             const eligibility = await api.get("/api/rewards/eligibility/" + picked.id);
+            drawCard(el.punchPreview,
+                cardState(eligibility.usableStamps, eligibility.stampsPerReward, true));
+
             if (eligibility.rewardsAvailable < 1) {
                 el.redeemSummary.textContent = "มี " + eligibility.usableStamps + " แต้ม · อีก " +
                     eligibility.stampsToNextReward + " แต้มแลกได้ 1 แก้ว";
@@ -122,8 +223,7 @@
 
             el.resultCard.hidden = false;
             el.resultName.textContent = result.customerName || "สมาชิก";
-            el.resultBalance.textContent = result.balance;
-            el.resultOf.textContent = "/" + result.stampsPerReward;
+            drawCard(el.punchResult, cardState(result.balance, result.stampsPerReward));
             el.resultNote.textContent = "แลก " + result.menuName + " · ออเดอร์ " + result.orderNo;
             lastResult = null;
 
@@ -141,7 +241,7 @@
         el.search.value = "";
         el.results.innerHTML = "";
         el.redeemCard.hidden = true;
-        refreshStampButton();
+        drawCard(el.punchPreview, null);
         el.search.focus();
     }
 
@@ -201,20 +301,12 @@
                     picked = { qrToken: token, name: summary.displayName };
                     showPicked(summary.displayName || "สมาชิก",
                         "จาก QR · มีอยู่ " + summary.balance + " แต้ม");
+                    drawCard(el.punchPreview,
+                        cardState(summary.balance, summary.stampsPerReward, true));
                 } catch (err) {
                     toast(err.message, "error");
                 }
             }
-        });
-    });
-
-    el.cupGrid.addEventListener("click", function (event) {
-        const button = event.target.closest("[data-cups]");
-        if (!button) { return; }
-
-        cups = Number(button.dataset.cups);
-        Array.from(el.cupGrid.children).forEach(function (b) {
-            b.classList.toggle("cup-selected", b === button);
         });
     });
 
@@ -228,13 +320,14 @@
         });
     });
 
-    el.stamp.addEventListener("click", async function () {
-        if (picked === null) { return; }
+    async function doStamp(cupCount) {
+        if (picked === null || stamping) { return; }
 
-        el.stamp.disabled = true;
+        stamping = true;
+        el.punchPreview.classList.add("punch-busy");
         try {
             const body = {
-                cups: cups,
+                cups: cupCount,
                 paymentMethod: payment,
                 amount: el.amount.value === "" ? null : Number(el.amount.value)
             };
@@ -245,8 +338,9 @@
 
             el.resultCard.hidden = false;
             el.resultName.textContent = result.customerName || "สมาชิก";
-            el.resultBalance.textContent = result.balance;
-            el.resultOf.textContent = "/" + result.stampsPerReward;
+            // ปั๊มช่องใหม่ให้เห็นตอนลงพอดี พนักงานจะรู้ว่าแต้มเข้าแล้วโดยไม่ต้องอ่านตัวเลข
+            drawCard(el.punchResult,
+                cardState(result.balance, result.stampsPerReward), result.earned);
             el.customerLink.href = "/Customers?focus=" + result.customerId;
 
             let note = "ได้รับ " + result.earned + " แต้ม · ออเดอร์ " + result.orderNo;
@@ -259,11 +353,27 @@
             toast("สแตมป์ " + result.earned + " แต้มแล้ว", "success");
             resetPick();
             el.amount.value = "";
+            el.resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
         } catch (err) {
             toast(err.message, "error");
         } finally {
-            refreshStampButton();
+            stamping = false;
+            el.punchPreview.classList.remove("punch-busy");
         }
+    }
+
+    // แตะช่องบนบัตรได้เลยเหมือนปั๊มบัตรกระดาษ
+    // แตะช่องที่ 9 ตอนมี 7 แต้ม = ปั๊มทีเดียว 2 แก้ว เป็นออเดอร์เดียว ไม่ใช่สองใบ
+    el.punchPreview.addEventListener("click", function (event) {
+        const slot = event.target.closest("[data-stamp]");
+
+        if (!slot) {
+            if (picked === null) { el.search.focus(); }
+            return;
+        }
+
+        if (previewCard === null) { return; }
+        doStamp(Number(slot.dataset.stamp) - previewCard.filled);
     });
 
     // สแตมป์ผิดแก้ได้ทันทีโดยไม่ต้องออกบัตรใหม่ — ลดแต้มพนักงานทำได้เอง
@@ -280,7 +390,7 @@
                 reason: reason
             });
 
-            el.resultBalance.textContent = result.balance;
+            drawCard(el.punchResult, cardState(result.balance, lastResult.stampsPerReward));
             el.resultNote.textContent = "ยกเลิกแล้ว " + lastResult.earned +
                 " แต้ม · ยอดคงเหลือ " + result.balance;
             toast("ยกเลิกสแตมป์แล้ว", "success");
@@ -292,5 +402,6 @@
         }
     });
 
+    drawCard(el.punchPreview, null);
     el.search.focus();
 })();

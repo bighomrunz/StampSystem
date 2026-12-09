@@ -12,6 +12,10 @@
         phone: document.getElementById("new-phone"),
         consent: document.getElementById("new-consent"),
         create: document.getElementById("create-customer"),
+        createError: document.getElementById("create-error"),
+        errName: document.getElementById("err-name"),
+        errPhone: document.getElementById("err-phone"),
+        errConsent: document.getElementById("err-consent"),
         modal: document.getElementById("customer-modal"),
         title: document.getElementById("detail-title"),
         body: document.getElementById("detail-body"),
@@ -43,7 +47,7 @@
                 '<span><span class="mono" style="font-size:1.2rem;font-weight:800">' +
                 c.balance + "</span> แต้ม " +
                 '<button type="button" class="btn btn-sm btn-outline" data-detail="' + c.id +
-                '">ดู</button></span></li>";
+                '">ดู</button></span></li>';
         }).join("") + "</ul>";
     }
 
@@ -62,12 +66,110 @@
         searchTimer = setTimeout(doSearch, 250);
     });
 
+    // --- ตรวจความถูกต้องก่อนส่ง ---
+    // กฎต้องตรงกับฝั่งเซิร์ฟเวอร์ (CustomerAdminService.CreateAsync + PhoneNumber.Validate)
+    // ฝั่งนี้มีไว้บอกพนักงานให้ไวเท่านั้น ของจริงที่กันข้อมูลเสียคือฝั่งเซิร์ฟเวอร์เสมอ
+
+    function nameError(value) {
+        const trimmed = value.trim();
+        if (trimmed === "") { return "กรุณากรอกชื่อลูกค้า"; }
+        if (trimmed.length > 100) { return "ชื่อลูกค้ายาวเกินไป ใส่ได้ไม่เกิน 100 ตัวอักษร"; }
+        return null;
+    }
+
+    function phoneError(value) {
+        // ขีดหรือเว้นวรรคใส่ได้ ระบบตัดให้เหลือแต่ตัวเลขเหมือนฝั่งเซิร์ฟเวอร์
+        const digits = value.replace(/\D/g, "");
+        if (digits === "") { return null; }
+        if (digits.length < 9 || digits.length > 10) {
+            return "เบอร์โทรต้องมี 9 ถึง 10 หลัก (ตอนนี้ " + digits.length + " หลัก)";
+        }
+        if (digits.charAt(0) !== "0") { return "เบอร์โทรต้องขึ้นต้นด้วย 0"; }
+        return null;
+    }
+
+    function setFieldError(input, box, message) {
+        if (message) {
+            box.textContent = message;
+            box.hidden = false;
+            input.classList.add("input-invalid");
+            input.setAttribute("aria-invalid", "true");
+        } else {
+            box.hidden = true;
+            box.textContent = "";
+            input.classList.remove("input-invalid");
+            input.removeAttribute("aria-invalid");
+        }
+        return message;
+    }
+
+    /// ตรวจทุกช่องพร้อมกัน คืนช่องแรกที่ผิดไว้โฟกัส พนักงานจะได้เห็นปัญหาครบในครั้งเดียว
+    /// ไม่ใช่แก้ทีละข้อแล้วกดใหม่ไปเรื่อย ๆ
+    function validateForm() {
+        const problems = [];
+
+        if (setFieldError(el.name, el.errName, nameError(el.name.value))) {
+            problems.push(el.name);
+        }
+        if (setFieldError(el.phone, el.errPhone, phoneError(el.phone.value))) {
+            problems.push(el.phone);
+        }
+
+        const consentMessage = el.consent.checked
+            ? null
+            : "ต้องติ๊กช่องนี้ยืนยันว่าแจ้งข้อความขอความยินยอมให้ลูกค้าทราบแล้ว";
+        setFieldError(el.consent, el.errConsent, consentMessage);
+        if (consentMessage) { problems.push(el.consent); }
+
+        return problems;
+    }
+
+    /// บอกเหตุผลที่เพิ่มไม่ได้ค้างไว้ใต้ปุ่ม เพราะ toast หายไปใน 3 วินาที
+    /// พนักงานที่กำลังคุยกับลูกค้าอยู่มักอ่านไม่ทัน
+    function showCreateError(message) {
+        el.createError.textContent = message;
+        el.createError.hidden = false;
+        toast(message, "error");
+    }
+
+    function clearCreateError() {
+        el.createError.hidden = true;
+        el.createError.textContent = "";
+    }
+
+    // ตรวจระหว่างพิมพ์เฉพาะช่องที่เคยแจ้งผิดไปแล้ว จะได้ไม่ขึ้นแดงใส่คนที่ยังพิมพ์ไม่เสร็จ
+    el.name.addEventListener("input", function () {
+        clearCreateError();
+        if (!el.errName.hidden) { setFieldError(el.name, el.errName, nameError(el.name.value)); }
+    });
+
+    el.phone.addEventListener("input", function () {
+        clearCreateError();
+        if (!el.errPhone.hidden) { setFieldError(el.phone, el.errPhone, phoneError(el.phone.value)); }
+    });
+
+    // ออกจากช่องเบอร์แล้วตรวจเลย ดีกว่าไปรู้ตอนกดปุ่ม
+    el.phone.addEventListener("blur", function () {
+        setFieldError(el.phone, el.errPhone, phoneError(el.phone.value));
+    });
+
+    el.consent.addEventListener("change", function () {
+        clearCreateError();
+        setFieldError(el.consent, el.errConsent,
+            el.consent.checked ? null : "ต้องติ๊กช่องนี้ยืนยันว่าแจ้งข้อความขอความยินยอมให้ลูกค้าทราบแล้ว");
+    });
+
     el.create.addEventListener("click", async function () {
-        if (!el.consent.checked) {
-            toast("ต้องแจ้งข้อความขอความยินยอมและได้รับความยินยอมก่อน", "error");
+        const problems = validateForm();
+        if (problems.length > 0) {
+            showCreateError(problems.length === 1
+                ? "ยังเพิ่มไม่ได้ ดูข้อความสีแดงใต้ช่องที่กรอก"
+                : "ยังเพิ่มไม่ได้ มี " + problems.length + " ช่องที่ต้องแก้");
+            problems[0].focus();
             return;
         }
 
+        clearCreateError();
         el.create.disabled = true;
         try {
             const created = await api.post("/api/customers", {
@@ -80,10 +182,13 @@
             el.name.value = "";
             el.phone.value = "";
             el.consent.checked = false;
+            setFieldError(el.name, el.errName, null);
+            setFieldError(el.phone, el.errPhone, null);
+            setFieldError(el.consent, el.errConsent, null);
             el.search.value = created.name;
             await doSearch();
         } catch (err) {
-            toast(err.message, "error");
+            showCreateError(err.message);
         } finally {
             el.create.disabled = false;
         }

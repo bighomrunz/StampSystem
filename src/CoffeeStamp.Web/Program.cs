@@ -57,6 +57,7 @@ builder.Services.AddScoped<CustomerAuthService>();
 builder.Services.AddScoped<CustomerAdminService>();
 builder.Services.AddScoped<StampService>();
 builder.Services.AddScoped<RewardService>();
+builder.Services.AddScoped<ReportService>();
 
 // งานรายวันตัดแต้มหมดอายุ ทำงานตอนตี 3 เวลาไทย และตรวจทันทีตอนสตาร์ตเผื่อเครื่องเคยปิดข้ามวัน
 builder.Services.AddHostedService<StampExpiryJob>();
@@ -338,6 +339,7 @@ api.MapStampEndpoints();
 api.MapRewardEndpoints();
 api.MapDailyCloseEndpoints();
 api.MapAdminEndpoints();
+api.MapReportEndpoints();
 
 // API ฝั่งลูกค้าอยู่คนละ group เพราะใช้ cookie scheme ของลูกค้า ไม่ใช่ของพนักงาน
 var liffApi = app.MapGroup("/api/liff")

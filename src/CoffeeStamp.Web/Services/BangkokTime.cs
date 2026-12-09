@@ -40,6 +40,14 @@ public static class BangkokTime
             DateTime.SpecifyKind(localEnd, DateTimeKind.Unspecified), Zone);
     }
 
+    /// <summary>เที่ยงคืนของวันนั้นตามเวลาไทย ในรูป UTC ใช้เป็นขอบล่างของช่วงรายงาน</summary>
+    public static DateTime StartOfLocalDayUtc(DateOnly localDate)
+    {
+        var localStart = localDate.ToDateTime(TimeOnly.MinValue);
+        return TimeZoneInfo.ConvertTimeToUtc(
+            DateTime.SpecifyKind(localStart, DateTimeKind.Unspecified), Zone);
+    }
+
     public static string FormatDate(DateTime utc) => ToLocal(utc).ToString("dd/MM/yyyy");
 
     public static string FormatDateTime(DateTime utc) => ToLocal(utc).ToString("dd/MM/yyyy HH:mm");
